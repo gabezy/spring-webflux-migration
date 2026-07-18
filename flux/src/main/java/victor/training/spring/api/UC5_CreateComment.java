@@ -13,6 +13,8 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 //import victor.training.spring.lib.BlockingLib;
+import reactor.core.scheduler.Schedulers;
+import victor.training.spring.lib.BlockingLib;
 import victor.training.spring.sql.Comment;
 import victor.training.spring.sql.CommentRepo;
 import victor.training.spring.sql.Post;
@@ -40,7 +42,7 @@ public class UC5_CreateComment {
             .switchIfEmpty(Mono.error(new IllegalArgumentException("Post not found")))
             .filterWhen(post -> Mono.zip(
                     isUnlocked(post.authorId()),
-                    isSafe(post.body(), request.comment()),
+                    isSafeBlocking(post.body(), request.comment()),
                     Boolean::logicalAnd))
             .switchIfEmpty(Mono.error(new IllegalArgumentException("Comment Rejected")))
             .map(post -> new Comment(post.id(), request.comment(), request.name()))
@@ -97,9 +99,12 @@ public class UC5_CreateComment {
 //    return Boolean.parseBoolean(result);
   }
 
-//  private boolean isSafe(String postBody, String comment) {
-//    return BlockingLib.isSafe(postBody, comment);
-//  }
+  private Mono<Boolean> isSafeBlocking(String postBody, String comment) {
+    // use Mono.callable(...) and Schedulers.boundedElastic() when dealing with blocking code
+    // use  Schedulers.boundedElastic() with I/O blocking code and Schedulers.parallel() with CPU blocking code
+    return Mono.fromCallable(() -> BlockingLib.isSafe(postBody,  comment))
+            .subscribeOn(Schedulers.boundedElastic());
+  }
 
   private Mono<Boolean> isSafe(String postBody, String comment) {
     return webClient.post()
