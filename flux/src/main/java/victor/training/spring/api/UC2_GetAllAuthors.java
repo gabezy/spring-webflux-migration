@@ -22,10 +22,10 @@ public class UC2_GetAllAuthors {
 
   @PostConstruct
   public void insertInitialDataInMongo() {
-    log.info("Insert in Mongo");
     // this save will never happen if nothing subscribes to the Mono, either via subscribe() or block()
     // also it isn't a good practice to subscriber/block a subscription directly, only in a few cases like this one (startup/job)
     authorRepo.save(new Author(1000L, "John DOE", "Long description"))
+            .doOnSubscribe(s -> log.info("Inserting initial data in Mongo"))
             .block(); // OK at startup, in the main thread
   }
 
@@ -55,12 +55,12 @@ public class UC2_GetAllAuthors {
 
     @Cacheable("author-emails")
     public Mono<String> fetchEmail(long authorId) {
-      log.info("Retrieving email for author {}", authorId);
       return webClient.get()
               .uri("http://localhost:9999/contact/{authorId}/email", authorId)
               .retrieve()
               .bodyToMono(String.class)
-              .doOnSubscribe(s -> log.info("Calling contact service for author {}", authorId));
+              .doOnSubscribe(s -> log.info("Retrieving email for author {}", authorId))
+              .doOnNext(email -> log.info("Retrieved email for author {}: {}", authorId, email));
 
 //      return webClient.get()
 //          .uri("http://localhost:9999/contact/{authorId}/email", authorId)
